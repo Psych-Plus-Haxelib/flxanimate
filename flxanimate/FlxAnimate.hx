@@ -654,7 +654,7 @@ class FlxAnimate extends FlxSprite
 
 			if (!filterin)
 			{
-				getScreenPosition(_point, camera).subtractPoint(offset);
+				getScreenPosition(_point, camera).subtract(offset);
 				if (limb != _pivot && limb != _indicator)
 				{
 					matrix.translate(-origin.x, -origin.y);
@@ -669,7 +669,7 @@ class FlxAnimate extends FlxSprite
 							matrix.rotateWithTrig(_cosAngle, _sinAngle);
 					}
 
-					_point.addPoint(origin);
+					_point.add(origin);
 				}
 				else
 				{
@@ -735,7 +735,7 @@ class FlxAnimate extends FlxSprite
 
 		rect.__transform(rect, m);
 
-		_point.copyFromFlash(rect.topLeft);
+		_point.copyFrom(rect.topLeft);
 
 		//if ([_indicator, _pivot].indexOf(limb) == -1)
 		if (_indicator != limb && _pivot != limb)
