@@ -13,11 +13,9 @@ import flixel.math.FlxMatrix;
 import flixel.FlxG;
 import flxanimate.data.AnimationData;
 
+@:access(flxanimate.animate.FlxElement)
 class FlxSymbol implements IFlxDestroyable
 {
-	@:allow(flxanimate.animate.FlxElement)
-	var filterPool:Map<Array<BitmapFilter>, BitmapData> = [];
-
 	var _sprite:Sprite;
 	@:allow(flxanimate.FlxAnimate)
 	var _checking:Bool = false;
@@ -40,9 +38,6 @@ class FlxSymbol implements IFlxDestroyable
 	
 	@:allow(flxanimate.animate.FlxSymbolDictionary)
 	public var location(default, null):String;
-	@:noCompletion
-	@:deprecated("ASDONASDOn")
-	public var labels(default, null):Map<String, FlxLabel>;
 
 	/**
 	 * The callback that's called for every `fireCallbacks()`.
@@ -114,7 +109,7 @@ class FlxSymbol implements IFlxDestroyable
 	}
 	public function getCallbackFrom(label:String, callback:EitherType<Function, Int>, ?layer:EitherType<Int, String>)
 	{
-		var label = getFrameLabel(name, layer);
+		var label = getFrameLabel(label, layer);
 		if (label == null)
 		{
 			return null;
@@ -130,7 +125,7 @@ class FlxSymbol implements IFlxDestroyable
 	 */
 	public function removeCallbackFrom(label:String, callback:EitherType<Function, Int>, ?layer:EitherType<Int, String>)
 	{
-		var label = getFrameLabel(name, layer);
+		var label = getFrameLabel(label, layer);
 		if (label == null)
 		{
 			return false;
@@ -156,8 +151,19 @@ class FlxSymbol implements IFlxDestroyable
 	public function destroy()
 	{
 		name = "";
-
-		timeline.destroy();
+		onCallback = null;
+		_parent = null;
+		
+		if (timeline != null)
+		{
+			timeline.destroy();
+			timeline = null;
+		}
+		
+		if (_sprites != null)
+		{
+			_sprites = null;
+		}
 	}
 	public function getNextToFrameLabel(label:String, ?layer:EitherType<Int, String> = null)
 	@:privateAccess {
@@ -166,13 +172,16 @@ class FlxSymbol implements IFlxDestroyable
 		if (label == null) return null;
 
 		var layer = timeline.get(layer);
+		if (layer == null) return null;
+		
 		var j = layer._keyframes.indexOf(label);
-		while (j++ < layer._keyframes.length)
+		if (j == -1) return null;
+
+		for (i in (j + 1)...layer._keyframes.length)
 		{
-			var name = layer._keyframes[j].name;
-			//if ([null, label.name].indexOf(layer._keyframes[j].name) == -1)
+			var name = layer._keyframes[i].name;
 			if (name != null && name != label.name)
-				return layer._keyframes[j];
+				return layer._keyframes[i];
 		}
 
 		return null;
@@ -227,9 +236,9 @@ class FlxSymbol implements IFlxDestroyable
 			if (elements.length <= 0)
 				continue;
 
-			if (index > elements.length - 1)
+			if (index >= elements.length)
 			{
-				index -= elements.length - 1;
+				index -= elements.length;
 				continue;
 			}
 
@@ -265,12 +274,7 @@ class FlxSymbol implements IFlxDestroyable
 			}
 		}
 		labels.sort((a, b) -> a.index - b.index);
-		for (label in labels)
-		{
-			array.push(label);
-		}
-
-		return array;
+		return labels;
 	}
 	public function getFrameLabelNames(?layer:EitherType<Int, String> = null)
 	{
@@ -369,18 +373,24 @@ class FlxSymbol implements IFlxDestroyable
 	 */
 	public function swapElements(oldElement:FlxElement, newElement:FlxElement, ?frame:Int = null)
 	{
-		if (frame == null)
-			frame = curFrame;
+		if (frame == null) frame = curFrame;
 
-		var index = getElementIndex(oldElement);
-
-		if (index == -1)
+		for (layer in timeline.getList())
 		{
-			FlxG.log.error("oldElement doesnt exist in this symbol!");
-			return;
+			var keyframe = layer.get(frame);
+			if (keyframe == null) continue;
+
+			var elements = keyframe.getList();
+			var index = elements.indexOf(oldElement);
+
+			if (index != -1)
+			{
+				elements[index] = newElement;
+				newElement._parent = keyframe;
+				return;
+			}
 		}
-		var oldElement = getElement(index);
-		oldElement = newElement;
+		FlxG.log.error("oldElement doesn't exist in this symbol at frame " + frame + "!");
 	}
 	public function fireCallbacks(?frame:Int)
 	{
@@ -422,15 +432,15 @@ class FlxSymbol implements IFlxDestroyable
 		if (value == "")
 			return name;
 
+		@:bypassAccessor
+		name = value;
+
 		if (_parent != null)
 		{
 			_parent.removeSymbol(this);
-
-			name = value;
-
 			_parent.addSymbol(this);
 		}
 		
-		return name = value;
+		return value;
 	}
 }

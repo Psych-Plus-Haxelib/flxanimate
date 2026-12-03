@@ -54,29 +54,37 @@ class FlxAnimateFilterRenderer
 
 	var maskFilter:ShaderFilter;
 
+	public var isSoftwareRenderer:Bool = false;
+
 	public function new()
 	{
-		// context = new openfl.display3D.Context3D(null);
-		renderer = new OpenGLRenderer(FlxG.game.stage.context3D);
-		renderer.__worldTransform = new Matrix();
-		renderer.__worldColorTransform = new ColorTransform();
+		if (FlxG.game.stage.context3D != null) {
+			renderer = new OpenGLRenderer(FlxG.game.stage.context3D);
+			renderer.__worldTransform = new Matrix();
+			renderer.__worldColorTransform = new ColorTransform();
+		} else {
+			isSoftwareRenderer = true;
+			FlxG.log.warn("FlxAnimateFilterRenderer: No Context3D found. Filters and Masks will be disabled.");
+		}
+		
 		maskShader = new MaskShader();
 		maskFilter = new ShaderFilter(maskShader);
 	}
 
 	public function applyFilter(bmp:BitmapData, target:BitmapData, target1:BitmapData, target2:BitmapData, filters:Array<BitmapFilter>, ?rect:Rectangle = null, ?mask:BitmapData, ?maskPos:FlxPoint)
 	{
+		var activeFilters:Array<BitmapFilter> = (filters != null) ? filters.copy() : [];
+
 		if (mask != null)
 		{
 			maskShader.relativePos.value[0] = 0;
 			maskShader.relativePos.value[1] = 0;
 			maskShader.mainPalette.input = mask;
 			maskFilter.invalidate();
-			if (filters == null)
-				filters = [maskFilter];
-			else
-				filters.push(maskFilter);
+
+			activeFilters.push(maskFilter);
 		}
+		
 		renderer.__setBlendMode(NORMAL);
 		renderer.__worldAlpha = 1;
 
@@ -85,20 +93,21 @@ class FlxAnimateFilterRenderer
 
 		var bitmap:BitmapData = target;
 		var bitmap2 = target1;
-
 		var bitmap3 = target2;
 
+		var cachedTarget = renderer.__currentRenderTarget;
 
-		if (rect != null && filters != null && filters.length > 0)
+		if (rect != null && activeFilters.length > 0)
 			bmp.__renderTransform.translate(Math.abs(rect.x), Math.abs(rect.y));
+			
 		renderer.__setRenderTarget(bitmap);
 		if (bmp != bitmap)
 			renderer.__renderFilterPass(bmp, renderer.__defaultDisplayShader, true);
 		bmp.__renderTransform.identity();
 
-		if (filters != null)
+		if (activeFilters.length > 0)
 		{
-			for (filter in filters)
+			for (filter in activeFilters)
 			{
 				if (filter.__preserveObject)
 				{
@@ -119,9 +128,6 @@ class FlxAnimateFilterRenderer
 				filter.__renderDirty = false;
 			}
 
-			if (mask != null)
-				filters.pop();
-
 			var gl = renderer.__gl;
 
 			var renderBuffer = bitmap.getTexture(renderer.__context3D);
@@ -131,6 +137,8 @@ class FlxAnimateFilterRenderer
 			@:privateAccess
 			bitmap.__textureVersion = -1;
 		}
+
+		renderer.__setRenderTarget(cachedTarget);
 	}
 
 	public function graphicstoBitmapData(gfx:Graphics, ?target:BitmapData = null, ?point:FlxPoint = null) // TODO!: Support for CPU based games (Cairo/Canvas only renderers)
@@ -182,6 +190,8 @@ class FlxAnimateFilterRenderer
 		{
 			renderer.__context3D.setRenderToBackBuffer();
 		}
+		
+		renderer.__setRenderTarget(null);
 
 		return bmp;
 	}

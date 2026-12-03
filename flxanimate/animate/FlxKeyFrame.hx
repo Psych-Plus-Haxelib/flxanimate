@@ -69,22 +69,32 @@ class FlxKeyFrame
 
 	function set_duration(duration:Int)
 	{
-		var difference:Int = cast this.duration - FlxMath.bound(duration, 1);
-		this.duration = cast FlxMath.bound(duration, 1);
-		if (_parent != null)
+		var newDuration:Int = Std.int(FlxMath.bound(duration, 1));
+		var difference:Int = this.duration - newDuration;
+		
+		@:bypassAccessor
+		this.duration = newDuration;
+		
+		if (_parent != null && difference != 0)
 		{
-			var frame = _parent.get(index + duration);
-			if (frame != null)
-				frame.index -= difference;
+			for (frame in _parent._keyframes)
+			{
+				if (frame.index > this.index)
+				{
+					@:bypassAccessor
+					frame.index -= difference;
+				}
+			}
 		}
-		return duration;
+		return newDuration;
 	}
 	function set_filters(value:Array<BitmapFilter>)
 	{
 		_renderDirty = true;
-		if (value != null && value.length > 0)
-			_cacheAsBitmap = true;
-		return filters = value;
+		_cacheAsBitmap = (value != null && value.length > 0);
+		@:bypassAccessor
+		filters = value;
+		return value;
 	}
 
 	/**
@@ -191,8 +201,13 @@ class FlxKeyFrame
 	}
 	public function clone()
 	{
-		var keyframe = new FlxKeyFrame(duration, _elements, colorEffect, name);
-		keyframe.callbacks = callbacks;
+		var clonedElements = [];
+		for (e in _elements) {
+			clonedElements.push(e);
+		}
+		
+		var keyframe = new FlxKeyFrame(index, duration, clonedElements, colorEffect, name);
+		keyframe.callbacks = callbacks.copy();
 		return keyframe;
 	}
 
@@ -204,9 +219,16 @@ class FlxKeyFrame
 		duration = 0;
 		callbacks = null;
 		colorEffect = null;
-		for (element in _elements)
+		filters = null;
+		_tFrame = null;
+		
+		if (_elements != null)
 		{
-			element.destroy();
+			for (element in _elements)
+			{
+				element.destroy();
+			}
+			_elements = null;
 		}
 	}
 
@@ -216,18 +238,23 @@ class FlxKeyFrame
 	}
 	function set_colorEffect(value:EitherType<ColorEffect, FlxColorEffect>)
 	{
-		if (value == null)
-			value = None;
-		if (value is ColorEffect)
-			colorEffect = AnimationData.parseColorEffect(value);
-		else
-			colorEffect = value;
-
-		return colorEffect;
+		var newValue:FlxColorEffect;
+		if (value == null) {
+			newValue = null; 
+		} else if (value is ColorEffect) {
+			newValue = AnimationData.parseColorEffect(value);
+		} else {
+			newValue = cast value;
+		}
+		
+		@:bypassAccessor
+		colorEffect = newValue;
+		return newValue;
 	}
 
 	function set_index(i:Int)
 	{
+		@:bypassAccessor
 		index = i;
 		if (_parent != null)
 		{
@@ -240,11 +267,13 @@ class FlxKeyFrame
 	{
 		if (_parent != null)
 		{
-			if (_parent._labels[this.name] == this)
+			if (this.name != null && _parent._labels[this.name] == this)
 				_parent._labels.remove(this.name);
 			_parent._labels.set(name, this);
 		}
-		return this.name = name;
+		@:bypassAccessor
+		this.name = name;
+		return name;
 	}
 	function set_classicTween(value:Bool)
 	{

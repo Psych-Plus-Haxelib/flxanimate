@@ -73,6 +73,7 @@ class FlxLayer extends FlxObject implements IFilterable
 
 	@:allow(flxanimate.FlxAnimate)
 	var _currFrame:FlxKeyFrame;
+	var index(default, null):Int;
 
 	public function new(?name:String, ?keyframes:Array<FlxKeyFrame>)
 	{
@@ -96,7 +97,6 @@ class FlxLayer extends FlxObject implements IFilterable
 	}
 	override public function destroy()
 	{
-		super.destroy();
 		if (_filterFrame != null)
 		{
 			FlxG.bitmap.remove(_filterFrame.parent);
@@ -104,16 +104,28 @@ class FlxLayer extends FlxObject implements IFilterable
 		_filterFrame = FlxDestroyUtil.destroy(_filterFrame);
 		_filterCamera = FlxDestroyUtil.destroy(_filterCamera);
 		_filterMatrix = null;
-		FlxG.bitmap.removeByKey(FlxG.bitmap.findKeyForBitmap(_bmp1));
-		_bmp1 = FlxDestroyUtil.dispose(_bmp1);
-		FlxG.bitmap.removeByKey(FlxG.bitmap.findKeyForBitmap(_bmp2));
-		_bmp2 = FlxDestroyUtil.dispose(_bmp2);
-
-		for (keyframe in _keyframes)
+		
+		if (_bmp1 != null)
 		{
-			keyframe.destroy();
+			FlxG.bitmap.removeByKey(FlxG.bitmap.findKeyForBitmap(_bmp1));
+			_bmp1 = FlxDestroyUtil.dispose(_bmp1);
 		}
-		_keyframes = null;
+		if (_bmp2 != null)
+		{
+			FlxG.bitmap.removeByKey(FlxG.bitmap.findKeyForBitmap(_bmp2));
+			_bmp2 = FlxDestroyUtil.dispose(_bmp2);
+		}
+
+		if (_keyframes != null)
+		{
+			for (keyframe in _keyframes)
+			{
+				keyframe.destroy();
+			}
+			_keyframes = null;
+		}
+		
+		super.destroy();
 	}
 
 	public function updateRender(elapsed:Float, curFrame:Int, dictionary:Map<String, FlxSymbol>, ?swfRender:Bool = false)
@@ -131,11 +143,9 @@ class FlxLayer extends FlxObject implements IFilterable
 
 				if (_clipper != null)
 				{
-					if (_currFrame.getList().length <= 0)
-						_clipper._renderable = false;
-					else
-						_clipper._renderable = true;
-					_clipper._currFrame._renderDirty = true;
+					_clipper._renderable = (_currFrame.getList().length > 0);
+					if (_clipper._currFrame != null)
+						_clipper._currFrame._renderDirty = true;
 				}
 			}
 			_currFrame.updateRender(elapsed, curFrame, dictionary);
@@ -150,26 +160,16 @@ class FlxLayer extends FlxObject implements IFilterable
 	@:allow(flxanimate.FlxAnimate)
 	function _get(frame:EitherType<String, Int>, _animateRendering:Bool = true)
 	{
-		if (_animateRendering && type.getName() == "Clipped")
+		if (frame is String)
 		{
-			var layers = _parent.getList();
-			var layer = layers[layers.indexOf(this) - 1];
-		}
-		var index = 0;
-		if ((frame is String))
-		{
-			if (!_labels.exists(frame)) return null;
-
-			var label = _labels.get(frame);
-
-			return label;
+			return _labels.get(frame);
 		}
 		else
 		{
-			index = frame;
-			if (index < 0 || index == Math.NaN)
+			var index:Int = frame;
+			if (index < 0 || Math.isNaN(index))
 				index = 0;
-			if (index > length) return null;
+			if (index >= length) return null;
 		}
 
 		for (keyframe in _keyframes)
@@ -191,11 +191,19 @@ class FlxLayer extends FlxObject implements IFilterable
 		if (keyFrame.name != null)
 			_labels.set(keyFrame.name, keyFrame);
 
-		var keyframe = get(cast FlxMath.bound(index, 0, length - 1));
 		if (length == 0)
 		{
-			keyframe = new FlxKeyFrame(0, 1);
-			_keyframes.push(keyframe);
+			keyFrame._parent = this;
+			_keyframes.push(keyFrame);
+			return keyFrame;
+		}
+
+		var keyframe = get(cast FlxMath.bound(index, 0, length - 1));
+		if (keyframe == null)
+		{
+			keyFrame._parent = this;
+			_keyframes.push(keyFrame);
+			return keyFrame;
 		}
 		var difference:Int = cast Math.abs(index - keyframe.index);
 
@@ -237,8 +245,7 @@ class FlxLayer extends FlxObject implements IFilterable
 	public function rename(name:String = "")
 	{
 		_correctClip = false;
-		//if (["", null].indexOf(name) != -1 && ["", null].indexOf(this.name) != -1)
-		if (name != "" && name != null && this.name != "" && this.name != null)
+		if (name == "" || name == null)
 		{
 			name = 'Layer ${(_parent != null) ? _parent.getList().length : 1}';
 		}
@@ -301,50 +308,21 @@ class FlxLayer extends FlxObject implements IFilterable
 	@:allow(flxanimate.FlxAnimate)
 	function _setCurFrame(frame:Int)
 	{
-
-		if (length == 0 || frame > length)
+		if (length == 0 || frame >= length)
 		{
 			_currFrame = null;
 			return;
 		}
 
-		if (_currFrame != null)
+		var prevFrame = _currFrame;
+		var foundFrame = get(frame);
+
+		if (foundFrame != _currFrame)
 		{
-			if (frame >= _currFrame.index && frame < _currFrame.duration) return;
-
-			var i = _keyframes.indexOf(_currFrame);
-
-			var prevFrame = _currFrame;
-
-			if (frame >= _currFrame.index + _currFrame.duration)
-			{
-				var keyframe = _keyframes[i];
-				while (frame >= keyframe.index + keyframe.duration)
-				{
-					keyframe = _keyframes[i++];
-					if (keyframe == null)
-						break;
-				}
-
-				_currFrame = keyframe;
-			}
-			else if (frame < _currFrame.index)
-			{
-				var keyframe = _keyframes[i];
-				while (frame < keyframe.index)
-				{
-					keyframe = _keyframes[i--];
-					if (keyframe == null)
-						break;
-				}
-
-				_currFrame = keyframe;
-			}
+			_currFrame = foundFrame;
 			if (onFrameUpdate != null)
 				onFrameUpdate(prevFrame, _currFrame);
 		}
-		else
-			_currFrame = get(frame);
 	}
 
 	@:allow(flxanimate.FlxAnimate)
@@ -387,30 +365,19 @@ class FlxLayer extends FlxObject implements IFilterable
 
 	}
 
-	public static function fromJSON(layer:Layers)
+	public static function fromJSON(layer:Layers):FlxLayer
 	{
-		if (layer == null) return null;
-		var frames = [];
-		var l = new FlxLayer(layer.LN);
-		if (layer.LT != null || layer.Clpb != null)
-		{
-			l.type = (layer.LT != null) ? Clipper : Clipped(layer.Clpb);
-		}
-		if (layer.FR != null)
-		{
-			for (frame in layer.FR)
-			{
-				l.add(FlxKeyFrame.fromJSON(frame));
-			}
-		}
-
-		return l;
+		return parseLayer(layer, false);
 	}
 
-	public static function fromJSONEx(layer:Layers)
+	public static function fromJSONEx(layer:Layers):FlxLayer
+	{
+		return parseLayer(layer, true);
+	}
+
+	private static function parseLayer(layer:Layers, isEx:Bool):FlxLayer
 	{
 		if (layer == null) return null;
-		var frames = [];
 		var l = new FlxLayer(layer.LN);
 		if (layer.LT != null || layer.Clpb != null)
 		{
@@ -420,10 +387,9 @@ class FlxLayer extends FlxObject implements IFilterable
 		{
 			for (frame in layer.FR)
 			{
-				l.add(FlxKeyFrame.fromJSONEx(frame));
+				l.add(isEx ? FlxKeyFrame.fromJSONEx(frame) : FlxKeyFrame.fromJSON(frame));
 			}
 		}
-
 		return l;
 	}
 }
