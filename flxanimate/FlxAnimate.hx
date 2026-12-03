@@ -36,7 +36,6 @@ import flixel.math.FlxMatrix;
 import openfl.geom.ColorTransform;
 import flixel.math.FlxMath;
 import flixel.FlxBasic;
-import flixel.graphics.frames.FlxFramesCollection;
 
 using flixel.util.FlxColorTransformUtil;
 
@@ -55,6 +54,7 @@ typedef Settings = {
 @:access(openfl.geom.Rectangle)
 @:access(flixel.graphics.frames.FlxFrame)
 @:access(flixel.FlxCamera)
+@:access(flxanimate.animate.FlxAnim)
 class FlxAnimate extends FlxSprite
 {
 	public var anim(default, null):FlxAnim;
@@ -115,7 +115,6 @@ class FlxAnimate extends FlxSprite
 	 */
 	public function loadAtlas(atlasDirectory:String)
 	{
-		var p = haxe.io.Path.removeTrailingSlashes(haxe.io.Path.normalize(atlasDirectory));
 		if (!Assets.exists('$atlasDirectory/Animation.json') && haxe.io.Path.extension(atlasDirectory) != "zip")
 		{
 			FlxG.log.error('Animation file not found in specified path: "${atlasDirectory}", have you written the correct path?');
@@ -141,63 +140,13 @@ class FlxAnimate extends FlxSprite
 			this.frames = frames;
 		if (animation != null)
 		{
-			/*
-			var eReg = ~/"(F|filters)": /,
-				eReg2 = ~/(\{([^{}]|(?R))*\})/s,
-				eReg3 = ~/("(.+)")/;
-
-			var lastMatch = 0, position, filterPos = null;
-
-
-			while (eReg.matchSub(animation, lastMatch))
-			{
-				position = eReg.matchedPos();
-
-				if (eReg2.matchSub(animation, position.pos + position.len))
-				{
-
-					var string = eReg2.matched(0);
-					if (lastMatch == 0)
-					{
-						var pos = eReg2.matchedPos();
-						filterPos = {pos: position.pos, len: position.len + (pos.pos - position.pos + pos.len)};
-					}
-					position = eReg2.matchedPos();
-
-					var len = 0;
-					var repeated:Map<String, Int> = [];
-					while (eReg3.matchSub(animation, position.pos + len, filterPos.pos + filterPos.len))
-					{
-						var filter = eReg3.matched(0);
-						position = eReg3.matchedPos();
-
-
-						if (repeated.exists(filter))
-						{
-							var mod = '"${filter.substring(1, filter.length - 1)}_${repeated.get(filter) + 1}"';
-
-							animation = animation.substring(0, position.pos) + mod + animation.substring(position.pos + position.len);
-							repeated.set(filter, repeated.get(filter) + 1);
-						}
-						else
-							repeated.set(filter, 0);
-
-						len += position.len;
-
-						if (eReg2.matchSub(animation, position.pos + len))
-						{
-							var pos = eReg2.matchedPos();
-							len += (pos.pos - position.pos) + pos.len;
-						}
-					}
-
-					position = eReg2.matchedPos();
-				}
-
-				lastMatch = position.pos + position.len;
+			var json:AnimAtlas;
+			try {
+				json = haxe.Json.parse(animation);
+			} catch (e:Dynamic) {
+				FlxG.log.error('Invalid atlas JSON provided: $e');
+				return;
 			}
-			*/
-			var json:AnimAtlas = haxe.Json.parse(animation);
 
 			anim._loadAtlas(json);
 
@@ -265,7 +214,6 @@ class FlxAnimate extends FlxSprite
 		return _elemObj;
 	}
 
-	var st = 0;
 	function parseElement(instance:FlxElement, m:FlxMatrix, colorFilter:ColorTransform, ?filterInstance:{?instance:FlxElement} = null, ?cameras:Array<FlxCamera> = null, ?scrollFactor:FlxPoint = null)
 	{
 		if (instance == null || !instance.visible)
@@ -312,7 +260,7 @@ class FlxAnimate extends FlxSprite
 		{
 			if (instance.symbol._renderDirty)
 			{
-				if (filterCamera == null)
+				if (instance.symbol._filterCamera == null)
 					instance.symbol._filterCamera = new FlxCamera(0,0,0,0,1);
 
 				instance.symbol._filterMatrix.copyFrom(instance.symbol.cacheAsBitmapMatrix);
@@ -356,26 +304,7 @@ class FlxAnimate extends FlxSprite
 			{
 				var layer = layers[layers.length - 1 - i];
 
-				if (!layer.visible && (!filterin && mainSymbol || !anim.metadata.showHiddenLayers) /*|| layer.type == Clipper && layer._correctClip*/) continue;
-
-				/*
-				if (layer._clipper != null)
-				{
-					var layer = layer._clipper;
-					layer._setCurFrame(firstFrame);
-					var frame = layer._currFrame;
-					if (layer._filterCamera == null)
-						layer._filterCamera = new FlxCamera();
-					if (frame._renderDirty)
-					{
-						renderLayer(frame, new FlxMatrix(), new ColorTransform(), {instance: null}, [layer._filterCamera]);
-
-				// 		layer._filterMatrix.identity();
-
-						frame._renderDirty = false;
-					}
-				}
-				*/
+				if (!layer.visible && (!filterin && mainSymbol || !anim.metadata.showHiddenLayers)) continue;
 
 				layer._setCurFrame(firstFrame);
 
@@ -600,7 +529,6 @@ class FlxAnimate extends FlxSprite
 		}
 		if (FlxG.mouse.overlaps(this) && !badPress)
 		{
-			@:privateAccess
 			var event = anim.buttonMap.get(anim.curSymbol.name);
 			if (FlxG.mouse.justPressed && !pressed)
 			{
@@ -630,7 +558,7 @@ class FlxAnimate extends FlxSprite
 	var _tmpMat:FlxMatrix = new FlxMatrix();
 	var _col:ColorTransform = new ColorTransform();
 
-	function drawLimb(limb:FlxFrame, _matrix:FlxMatrix, ?colorTransform:ColorTransform = null, filterin:Bool = false, ?blendMode:BlendMode, ?scrollFactor:FlxPoint = null, cameras:Array<FlxCamera> = null)
+	function drawLimb(limb:FlxFrame, _matrix:FlxMatrix, ?colorTransform:ColorTransform = null, filterin:Bool = false, ?blendMode:BlendMode, ?cameras:Array<FlxCamera> = null, ?scrollFactor:FlxPoint = null)
 	{
 		if (colorTransform != null && (colorTransform.alphaMultiplier == 0 || colorTransform.alphaOffset == -255) || limb == null || limb.type == EMPTY)
 			return;
@@ -649,8 +577,7 @@ class FlxAnimate extends FlxSprite
 			matrix.concat(_matrix);
 
 			if (camera == null || !camera.visible || !camera.exists)
-				return;
-
+				continue;
 
 			if (!filterin)
 			{
@@ -703,8 +630,8 @@ class FlxAnimate extends FlxSprite
 
 		width = rect.width;
 		height = rect.height;
-		frameWidth = Std.int(width);
-		frameHeight = Std.int(height);
+		frameWidth = Math.round(width);
+		frameHeight = Math.round(height);
 
 		#if FLX_DEBUG
 		if (FlxG.debugger.drawDebug && limb != _pivot && limb != _indicator)
@@ -769,7 +696,6 @@ class FlxAnimate extends FlxSprite
 
 	public function setButtonPack(button:String, callbacks:ClickStuff #if FLX_SOUND_SYSTEM , sound:FlxSound #end):Void
 	{
-		@:privateAccess
 		anim.buttonMap.set(button, {Callbacks: callbacks, #if FLX_SOUND_SYSTEM Sound:  sound #end});
 	}
 
@@ -781,8 +707,19 @@ class FlxAnimate extends FlxSprite
 
 			if (showPivot && _pivot == null)
 			{
-				_pivot = FlxGraphic.fromBitmapData(Assets.getBitmapData("flxanimate/images/pivot.png"), "__pivot").imageFrame.frame;
-				_indicator = FlxGraphic.fromBitmapData(Assets.getBitmapData("flxanimate/images/indicator.png"), "__indicator").imageFrame.frame;
+				var pivotBmp = Assets.getBitmapData("flxanimate/images/pivot.png");
+				var indicatorBmp = Assets.getBitmapData("flxanimate/images/indicator.png");
+				
+				if (pivotBmp != null && indicatorBmp != null)
+				{
+					_pivot = FlxGraphic.fromBitmapData(pivotBmp, "__pivot").imageFrame.frame;
+					_indicator = FlxGraphic.fromBitmapData(indicatorBmp, "__indicator").imageFrame.frame;
+				}
+				else
+				{
+					FlxG.log.warn("Could not load pivot/indicator assets. Are they in your assets folder?");
+					showPivot = false;
+				}
 			}
 		}
 
@@ -793,33 +730,30 @@ class FlxAnimate extends FlxSprite
 	 * Sets variables via a typedef. Something similar as having an ID class.
 	 * @param Settings
 	 */
-	public function setTheSettings(?Settings:Settings):Void
+	public function setTheSettings(Settings:Settings):Void
 	{
-		@:privateAccess
-		if (true)
-		{
+		if (Settings == null) return;
+
+		if (Settings.Antialiasing != null)
 			antialiasing = Settings.Antialiasing;
-			if (Settings.ButtonSettings != null)
-			{
-				anim.buttonMap = Settings.ButtonSettings;
-				if (anim.symbolType != Button)
-					anim.symbolType = Button;
-			}
-			if (Settings.Reversed != null)
-				anim.reversed = Settings.Reversed;
-			if (Settings.FrameRate != null)
-				anim.framerate = (Settings.FrameRate <= 0) ? anim.metadata.frameRate : Settings.FrameRate;
-			if (Settings.OnComplete != null)
-				anim.onComplete.add(Settings.OnComplete);
-			if (Settings.ShowPivot != null)
-				showPivot = Settings.ShowPivot;
-			if (Settings.Antialiasing != null)
-				antialiasing = Settings.Antialiasing;
-			if (Settings.ScrollFactor != null)
-				scrollFactor = Settings.ScrollFactor;
-			if (Settings.Offset != null)
-				offset = Settings.Offset;
+		if (Settings.ButtonSettings != null)
+		{
+			anim.buttonMap = Settings.ButtonSettings;
+			if (anim.symbolType != Button)
+				anim.symbolType = Button;
 		}
+		if (Settings.Reversed != null)
+			anim.reversed = Settings.Reversed;
+		if (Settings.FrameRate != null)
+			anim.framerate = (Settings.FrameRate <= 0) ? anim.metadata.frameRate : Settings.FrameRate;
+		if (Settings.OnComplete != null)
+			anim.onComplete.add(Settings.OnComplete);
+		if (Settings.ShowPivot != null)
+			showPivot = Settings.ShowPivot;
+		if (Settings.ScrollFactor != null)
+			scrollFactor = Settings.ScrollFactor;
+		if (Settings.Offset != null)
+			offset = Settings.Offset;
 	}
 
 	public static function fromSettings()
