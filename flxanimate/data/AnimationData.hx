@@ -73,18 +73,17 @@ class AnimationData
 	{
 		var colorEffect = None;
 
-
 		if (effect == null) return colorEffect;
 
 		switch (effect.M)
 		{
-			case Tint, "Tint":
+			case Tint, TintLong:
 				colorEffect = Tint(colorFromString(effect.TC), effect.TM);
-			case Alpha, "Alpha":
+			case Alpha, AlphaLong:
 				colorEffect = Alpha(effect.AM);
-			case Brightness, "Brightness":
+			case Brightness, BrightnessLong:
 				colorEffect = Brightness(effect.BRT);
-			case Advanced, "Advanced":
+			case Advanced, AdvancedLong:
 			{
 				var CT = new ColorTransform();
 				CT.redMultiplier = effect.RM;
@@ -102,16 +101,17 @@ class AnimationData
 		}
 		return colorEffect;
 	}
-	static function colorFromString(color:String)
+	static function colorFromString(color:String):Int
 	{
-		return Std.parseInt( "0x" + color.substring(1));
+		if (color == null || color == "") return 0x000000;
+		return Std.parseInt("0x" + color.substring(1));
 	}
 
 	/**
 	 * Parses a filter from a JSON file into a `BitmapFilter`
 	 * @param filters The JSON field.
 	 */
-	public static function fromFilterJson(filters:Filters = null)
+	public static function fromFilterJson(filters:Filters = null):Array<BitmapFilter>
 	{
 		if (filters == null) return null;
 
@@ -119,10 +119,14 @@ class AnimationData
 
 		for (filter in Reflect.fields(filters))
 		{
-			bitmapFilter.unshift(filterFromString(filter.split("_")[0], Reflect.field(filters, filter)));
+			var parsed = filterFromString(filter.split("_")[0], Reflect.field(filters, filter));
+			if (parsed != null)
+			{
+				bitmapFilter.unshift(parsed);
+			}
 		}
 
-		return bitmapFilter;
+		return bitmapFilter.length > 0 ? bitmapFilter : null;
 	}
 	public static function fromFilterJsonEx(filters:Array<Dynamic> = null)
 	{
@@ -778,26 +782,42 @@ abstract ColorEffects({}) from {}
 }
 abstract Filters({})
 {
-	/**
-	 * Adjust Color filter is a workaround to give some color adjustment, including hue-rotation, saturation, brightness and contrast.
-	 * After calculating every required adjustment, it gets the matrix and then the filter is applied as a `ColorMatrixFilter`.
-	 * @see flxanimate.motion.AdjustColor
-	 * @see flxanimate.motion.ColorMatrix
-	 * @see flxanimate.motion.DynamicMatrix
-	 * @see openfl.filters.ColorMatrixFilter
-	 */
-	public var ACF(get, never):AdjustColorFilter;
+    public var ACF(get, never):AdjustColorFilter;
+    public var GF(get, never):GlowFilter;
+    public var DSF(get, never):DropShadowFilter;
+    public var BF(get, never):BevelFilter;
+    public var BLF(get, never):BlurFilter;
+    public var GGF(get, never):GradientFilter;
+    public var GBF(get, never):GradientFilter;
 
-	public var GF(get, never):GlowFilter;
-
-	function get_ACF()
-	{
-		return MacroAnimationData.getFieldBool(this, ["ACF", "AdjustColorFilter"]);
-	}
-	function get_GF()
-	{
-		return MacroAnimationData.getFieldBool(this, ["GF"]);
-	}
+    function get_ACF()
+    {
+        return MacroAnimationData.getFieldBool(this, ["ACF", "AdjustColorFilter"]);
+    }
+    function get_GF()
+    {
+        return MacroAnimationData.getFieldBool(this, ["GF", "GlowFilter"]);
+    }
+    function get_DSF()
+    {
+        return MacroAnimationData.getFieldBool(this, ["DSF", "DropShadowFilter"]);
+    }
+    function get_BF()
+    {
+        return MacroAnimationData.getFieldBool(this, ["BF", "BevelFilter"]);
+    }
+    function get_BLF()
+    {
+        return MacroAnimationData.getFieldBool(this, ["BLF", "BlurFilter"]);
+    }
+    function get_GGF()
+    {
+        return MacroAnimationData.getFieldBool(this, ["GGF", "GradientGlowFilter"]);
+    }
+    function get_GBF()
+    {
+        return MacroAnimationData.getFieldBool(this, ["GBF", "GradientBevelFilter"]);
+    }
 }
 /**
  * A full matrix calculation thing that seems to behave like a special HSV adjust.
@@ -1036,10 +1056,14 @@ abstract GradientEntry({})
 
 enum abstract ColorMode(String) from String to String
 {
-	var Tint = "T";
-	var Advanced = "AD";
-	var Alpha = "CA";
-	var Brightness = "CBRT";
+    var Tint = "T";
+    var TintLong = "Tint";
+    var Advanced = "AD";
+    var AdvancedLong = "Advanced";
+    var Alpha = "CA";
+    var AlphaLong = "Alpha";
+    var Brightness = "CBRT";
+    var BrightnessLong = "Brightness";
 }
 abstract Bitmap({}) from {}
 {

@@ -44,7 +44,6 @@ class FlxAnimateFrames extends FlxAtlasFrames
 
 		var texts = Assets.list(TEXT).filter((text) -> StringTools.startsWith(text, '$Path/sprite'));
 
-		var texts = [];
 		var isDone = false;
 
 		if (Assets.exists('$Path/spritemap.json'))
@@ -119,10 +118,8 @@ class FlxAnimateFrames extends FlxAtlasFrames
 		{
 			var limb = sprite.SPRITE;
 			var rect = FlxRect.get(limb.x, limb.y, limb.w, limb.h);
-			if (limb.rotated)
-				rect.setSize(rect.height, rect.width);
 
-			sliceFrame(limb.name, limb.rotated, rect, frames);
+			sliceFrame(limb.name, limb.rotated, rect, null, null, frames);
 		}
 
 		return frames;
@@ -153,7 +150,13 @@ class FlxAnimateFrames extends FlxAtlasFrames
 		if (Path is String && !Assets.exists(Path))
 			return null;
 
-		var data:Xml = (Path is String) ? Xml.parse(Assets.getText(Path)).firstElement() : Path.firstElement();
+		var data:Xml;
+		try {
+			data = (Path is String) ? Xml.parse(Assets.getText(Path)).firstElement() : Path.firstElement();
+		} catch (e:Dynamic) {
+			FlxG.log.error('Failed to parse Sparrow XML: $e');
+			return null;
+		}
 		var f = findImage(Image, haxe.io.Path.addTrailingSlash(haxe.io.Path.directory(Path)) + data.get("imagePath"));
 
 		if (f.crash == true)
@@ -238,12 +241,18 @@ class FlxAnimateFrames extends FlxAtlasFrames
 	 */
 	public static function fromJson(Path:FlxJson, ?Image:FlxGraphicAsset):FlxAtlasFrames
 	{
-		if (Path is String && !Assets.exists(Path))
-
+		var isPath = (Path is String);
+		if (isPath && !Assets.exists(Path))
 			return null;
-		var data:JsonNormal = (Path is String) ? haxe.Json.parse(Assets.getText(Path)) : Path;
+			
+		if (!isPath && Image == null) {
+			FlxG.log.error("You must provide an Image if Path is a JSON string.");
+			return null;
+		}
 
-		var f = findImage(Image, haxe.io.Path.addTrailingSlash(haxe.io.Path.directory(Path)) + data.meta.image);
+		var data:JsonNormal = isPath ? haxe.Json.parse(Assets.getText(Path)) : Path;
+		var targetImage = isPath ? (haxe.io.Path.addTrailingSlash(haxe.io.Path.directory(Path)) + data.meta.image) : Image;
+		var f = findImage(Image, targetImage);
 
 		if (f.crash == true)
 			return null;
@@ -270,10 +279,10 @@ class FlxAnimateFrames extends FlxAtlasFrames
 		}
 
 		var frames = new FlxAtlasFrames(null);
-		for (img in imgs)
+		for (i in 0...imgs.length)
 		{
-			var frame = img.imageFrame.frame;
-			frame.name = haxe.io.Path.withoutDirectory(Path) + Std.string(10000 + imgs.indexOf(img)).substring(1);
+			var frame = imgs[i].imageFrame.frame;
+			frame.name = haxe.io.Path.withoutDirectory(Path) + Std.string(10001 + i).substring(1);
 			frames.pushFrame(frame);
 		}
 
@@ -328,19 +337,18 @@ class FlxAnimateFrames extends FlxAtlasFrames
 
 		for (name in Reflect.fields(data.frames))
 		{
-			var data = Reflect.field(data.frames, name);
-
-			var frame = data.textureRect;
-			var source = data.spriteSourceSize;
-			var offset = data.spriteOffset;
-			var rotated = data.textureRotated;
+			var frameData = Reflect.field(data.frames, name);
+			var frame = frameData.textureRect;
+			var source = frameData.spriteSourceSize;
+			var offset = frameData.spriteOffset;
+			var rotated = frameData.textureRotated;
 
 			if (ver2)
 			{
-				frame = data.frame;
-				source = data.sourceSize;
-				offset = data.offset;
-				rotated = data.rotated;
+				frame = frameData.frame;
+				source = frameData.sourceSize;
+				offset = frameData.offset;
+				rotated = frameData.rotated;
 			}
 
 			var dimensions = FlxRect.get(Std.parseFloat(frame[0]), Std.parseFloat(frame[1]), Std.parseFloat(frame[2]), Std.parseFloat(frame[3]));
@@ -352,7 +360,6 @@ class FlxAnimateFrames extends FlxAtlasFrames
 			if (rotated)
 			{
 				dimensions.setSize(dimensions.height, dimensions.width);
-				sourceSize.set(sourceSize.x, sourceSize.y);
 			}
 
 			sliceFrame(name, rotated, dimensions, sourceSize, offset, frames);
@@ -417,8 +424,8 @@ class FlxAnimateFrames extends FlxAtlasFrames
 		if (dimensions.width == 0 || dimensions.height == 0)
 			Frames.addEmptyFrame(FlxRect.get(0, 0, 1, 1));
 		else
-			Frames.addAtlasFrame(dimensions, (sourceSize != null) ? sourceSize : FlxPoint.get(dimensions.x, dimensions.y),
-				(offset != null) ? offset.negate() : FlxPoint.get(), name, (rotated) ? ANGLE_NEG_90 : ANGLE_0);
+			Frames.addAtlasFrame(dimensions, (sourceSize != null) ? sourceSize : FlxPoint.get(dimensions.width, dimensions.height),
+                (offset != null) ? offset.negate() : FlxPoint.get(), name, (rotated) ? ANGLE_NEG_90 : ANGLE_0);
 	}
 
 	/**

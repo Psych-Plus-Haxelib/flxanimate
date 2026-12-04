@@ -58,11 +58,17 @@ class FlxTimeline implements IFlxDestroyable
 	 */
 	public function get(name:EitherType<String, Int>)
 	{
-		if (name is Int) return _layers[name];
+		if (name == null) return null;
 
+		if (name is Int) {
+			var index:Int = cast name;
+			return (index >= 0 && index < _layers.length) ? _layers[index] : null;
+		}
+
+		var targetName:String = cast name;
 		for (layer in _layers)
 		{
-			if (layer.name == name) return layer;
+			if (layer.name == targetName) return layer;
 		}
 
 		return null;
@@ -74,7 +80,6 @@ class FlxTimeline implements IFlxDestroyable
 	public function hide(name:EitherType<String, Int>)
 	{
 		var layer = get(name);
-		var name:String = (name is String) ? name : layer.name;
 		if (layer == null)
 		{
 			FlxG.log.error('There\'s no layer called "$name"!');
@@ -82,7 +87,7 @@ class FlxTimeline implements IFlxDestroyable
 		}
 		if (!layer.visible)
 		{
-			FlxG.log.error('The layer called "$name" is already hidden!');
+			FlxG.log.warn('The layer called "${layer.name}" is already hidden!');
 			return;
 		}
 		layer.hide();
@@ -94,8 +99,6 @@ class FlxTimeline implements IFlxDestroyable
 	public function show(name:EitherType<String, Int>)
 	{
 		var layer = get(name);
-
-		var name:String = (name is String) ? name : layer.name;
 		if (layer == null)
 		{
 			FlxG.log.error('There\'s no layer called "$name"!');
@@ -103,10 +106,9 @@ class FlxTimeline implements IFlxDestroyable
 		}
 		if (layer.visible)
 		{
-			FlxG.log.error('The layer called "$name" is not hidden!');
+			FlxG.log.warn('The layer called "${layer.name}" is not hidden!');
 			return;
 		}
-
 		layer.show();
 	}
 	/**
@@ -147,7 +149,8 @@ class FlxTimeline implements IFlxDestroyable
 		}
 		if (layer == null)
 		{
-			FlxG.log.error('There\'s no layer called "$name"!');
+			var displayName = (name is FlxLayer) ? (name : FlxLayer).name : '$name';
+			FlxG.log.error('There\'s no layer called "$displayName"!');
 			return null;
 		}
 		layer._parent = null;

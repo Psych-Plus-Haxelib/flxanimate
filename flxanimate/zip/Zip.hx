@@ -42,6 +42,7 @@ class Zip
 
 	public static function readZip(i:haxe.io.Bytes)
 	{
+		if (i == null || i.length == 0) return new List<Entry>();
 		var r = new Reader(new BytesInput(i));
 		return r.read();
 	}
@@ -52,12 +53,13 @@ class Zip
 			if (list.compressed)
 			{
 				#if !lime
+				if (list.fileSize <= 0) continue;
 				var s = haxe.io.Bytes.alloc(list.fileSize);
 				var c = new haxe.zip.Uncompress(-15);
 				var r = c.execute(list.data, 0, s, 0);
 				c.close();
 				if (!r.done || r.read != list.data.length || r.write != list.fileSize)
-					throw "Invalid compressed data for " + list.fileName;
+                    throw new haxe.io.EofError("Invalid compressed data for " + list.fileName);
 				list.data = s;
 				#else
 					list.data = Deflate.decompress(list.data);

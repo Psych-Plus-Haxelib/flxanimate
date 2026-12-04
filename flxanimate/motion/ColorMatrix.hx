@@ -7,9 +7,9 @@ package flxanimate.motion;
  */
 class ColorMatrix extends DynamicMatrix
 {
-	var lumR = 0.3086;
-	var lumG = 0.6094;
-	var lumB = 0.0820;
+	static inline var LUM_R = 0.3086;
+	static inline var LUM_G = 0.6094;
+	static inline var LUM_B = 0.0820;
 
 	/**
 	 * Calculates and stores color matrixes based on given values.
@@ -57,19 +57,21 @@ class ColorMatrix extends DynamicMatrix
 	{
 		if (m_matrix == null) return;
 
+		loadIdentity();
+
 		var subVal = 1.0 - value;
 
-		var mulVal = subVal * lumR;
+		var mulVal = subVal * LUM_R;
 		m_matrix[0][0] = mulVal + value;
 		m_matrix[1][0] = mulVal;
 		m_matrix[2][0] = mulVal;
 
-		mulVal = subVal * lumG;
+		mulVal = subVal * LUM_G;
 		m_matrix[0][1] = mulVal;
 		m_matrix[1][1] = mulVal + value;
 		m_matrix[2][1] = mulVal;
 
-		mulVal = subVal * lumB;
+		mulVal = subVal * LUM_B;
 		m_matrix[0][2] = mulVal;
 		m_matrix[1][2] = mulVal;
 		m_matrix[2][2] = mulVal + value;
@@ -108,65 +110,46 @@ class ColorMatrix extends DynamicMatrix
 
 		loadIdentity();
 
-		var baseMat = new DynamicMatrix(3, 3);
-		var cosBaseMat = new DynamicMatrix(3, 3);
-		var sinBaseMat = new DynamicMatrix(3, 3);
-
-		var cosValue = Math.cos(angle);
-		var sinValue = Math.sin(angle);
-
 		var lumR = 0.213;
 		var lumG = 0.715;
 		var lumB = 0.072;
 
-		baseMat.setValue(0, 0, lumR);
-		baseMat.setValue(1, 0, lumR);
-		baseMat.setValue(2, 0, lumR);
+		var cosValue = Math.cos(angle);
+		var sinValue = Math.sin(angle);
 
-		baseMat.setValue(0, 1, lumG);
-		baseMat.setValue(1, 1, lumG);
-		baseMat.setValue(2, 1, lumG);
+		var cosBase = [
+			[1 - lumR, -lumG, -lumB],
+			[-lumR, 1 - lumG, -lumB],
+			[-lumR, -lumG, 1 - lumB]
+		];
+		
+		var sinBase = [
+			[-lumR, lumR, -lumR],
+			[-lumG, lumG, -lumG],
+			[-lumB, lumB, -lumB]
+		];
 
-		baseMat.setValue(0, 2, lumB);
-		baseMat.setValue(1, 2, lumB);
-		baseMat.setValue(2, 2, lumB);
+		var cosBase = [
+			[1 - lumR, -lumG, -lumB],
+			[-lumR, 1 - lumG, -lumB],
+			[-lumR, -lumG, 1 - lumB]
+		];
+		
+		var sinBase = [
+			[-lumR, lumR, -lumR],
+			[-lumG, lumG, -lumG],
+			[-lumB, lumB, -lumB]
+		];
 
-		cosBaseMat.setValue(0, 0, (1 - lumR));
-		cosBaseMat.setValue(1, 0, -lumR);
-		cosBaseMat.setValue(2, 0, -lumR);
+		for (i in 0...3) {
+			for (j in 0...3) {
+				var baseVal = (i == j) ? 1.0 : 0.0;
 
-		cosBaseMat.setValue(0, 1, -lumG);
-		cosBaseMat.setValue(1, 1, (1 - lumG));
-		cosBaseMat.setValue(2, 1, -lumG);
+				var base = (j == 0) ? lumR : ((j == 1) ? lumG : lumB);
+				var cosVal = cosBase[i][j] * cosValue;
+				var sinVal = sinBase[i][j] * sinValue;
 
-		cosBaseMat.setValue(0, 2, -lumB);
-		cosBaseMat.setValue(1, 2, -lumB);
-		cosBaseMat.setValue(2, 2, (1 - lumB));
-
-		cosBaseMat.multiplyNumber(cosValue);
-
-		sinBaseMat.setValue(0, 0, -lumR);
-		sinBaseMat.setValue(1, 0, lumR - lumB + 0.002);
-		sinBaseMat.setValue(2, 0, -(1 - lumR));
-
-		sinBaseMat.setValue(0, 1, -lumG);
-		sinBaseMat.setValue(1, 1, lumR - lumB - 0.001);
-		sinBaseMat.setValue(2, 1, lumG);
-
-		sinBaseMat.setValue(0, 2, (1 - lumB));
-		sinBaseMat.setValue(1, 2, -(lumR + lumB) + 0.002);
-		sinBaseMat.setValue(2, 2, lumB);
-
-		sinBaseMat.multiplyNumber(sinValue);
-
-		baseMat.add(cosBaseMat);
-		baseMat.add(sinBaseMat);
-
-		for (i in 0...3)
-		{
-			for (j in 0...3)
-			{
-				m_matrix[i][j] = baseMat.getValue(i, j);
+				m_matrix[i][j] = base + cosVal + sinVal;
 			}
 		}
 	}
@@ -175,22 +158,18 @@ class ColorMatrix extends DynamicMatrix
 	 * Calculates and returns a flat array of 20 numerical values representing the four matrixes set in this object.
 	 * @return An array of 20 items.
 	 */
-	public function getFlatArray()
+	public function getFlatArray():Array<Float>
 	{
 		if (m_matrix == null) return null;
 
-		var index = 0;
-		var ptr = [];
+		var ptr:Array<Float> = [];
 		for (i in 0...4)
 		{
 			for (j in 0...5)
 			{
-				ptr[index] = m_matrix[i][j];
-
-				index++;
+				ptr.push(m_matrix[i][j]);
 			}
 		}
-
 		return ptr;
 	}
 }

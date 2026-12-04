@@ -205,10 +205,24 @@ class FlxAnim implements IFlxDestroyable
 		library._parent = this;
 		stageInstance = null;
 
-		var animationFile:AnimAtlas = haxe.Json.parse(Assets.getText(path + "/Animation.json"));
+		var animPath = path + "/Animation.json";
+		var mdPath = path + "/metadata.json";
 
-		var md:MetaData = haxe.Json.parse(Assets.getText(path + "/metadata.json"));
-		
+		if (!Assets.exists(animPath) || !Assets.exists(mdPath)) {
+			FlxG.log.error('Missing Animation.json or metadata.json in $path');
+			return;
+		}
+
+		var animationFile:AnimAtlas;
+		var md:MetaData;
+		try {
+			animationFile = haxe.Json.parse(Assets.getText(animPath));
+			md = haxe.Json.parse(Assets.getText(mdPath));
+		} catch (e:Dynamic) {
+			FlxG.log.error('Failed to parse animation JSON: $e');
+			return;
+		}
+
 
 		var colon = path.indexOf(":");
 		var l = "";
@@ -333,7 +347,7 @@ class FlxAnim implements IFlxDestroyable
 		}
 
 		if (Force)
-			curFrame = (!Reverse) ? Frame : length - 1 - Frame;
+            curFrame = Reverse ? Frame - length : Frame;
 
 		resume();
 	}
@@ -407,14 +421,15 @@ class FlxAnim implements IFlxDestroyable
 		_tick += elapsed * timeScale #if (flixel >= "5.5.0") * FlxG.animationTimeScale #end;
 
 
-		while (_tick > frameDelay)
+		var safety = 0;
+		while (_tick > frameDelay && safety < 10)
 		{
 			(reversed) ? curFrame-- : curFrame++;
-			curSymbol.fireCallbacks();
 			onFrame.dispatch(curFrame);
-
 			_tick -= frameDelay;
+			safety++;
 		}
+		curSymbol.fireCallbacks();
 
 
 		if (loopType != SingleFrame && curFrame == (reversed ? 0 : length - 1))
@@ -444,10 +459,6 @@ class FlxAnim implements IFlxDestroyable
 			case PlayOnce: cast FlxMath.bound(Value, 0, curSymbol.length - 1);
 			case _: Value;
 		}
-
-		if (symbolType == MovieClip && !swfRender)
-			curSymbol.curFrame = 0;
-
 
 		return curSymbol.curFrame;
 	}
@@ -508,6 +519,10 @@ class FlxAnim implements IFlxDestroyable
 	 */
 	public function addByFrameLabel(Name:String, FrameLabel:String, FrameRate:Float = 0, Looped:Bool = true, X:Float = 0, Y:Float = 0) {
 		var keyFrame = getFrameLabel(FrameLabel);
+		if (keyFrame == null) {
+			FlxG.log.error('Frame label "$FrameLabel" not found!');
+			return;
+		}
 		addBySymbolIndices(Name, stageInstance.symbol.name, keyFrame.getFrameIndices(), FrameRate, Looped, X, Y);
 	}
 
@@ -592,14 +607,14 @@ class FlxAnim implements IFlxDestroyable
 	public function goToFrameLabel(name:String, ?layer:EitherType<Int, String>):Void
 	{
 		pause();
-
 		var label = getFrameLabel(name, layer);
-
-
-		if (label != null)
+		if (label != null) {
 			curFrame = label.index;
 
-		resume();
+			if (!finished) resume(); 
+		} else {
+			FlxG.log.error('Frame label "$name" not found!');
+		}
 	}
 	/**
 	 * Checks the next frame label name you're looking for.
@@ -724,11 +739,16 @@ class FlxAnim implements IFlxDestroyable
 		metadata = FlxDestroyUtil.destroy(metadata);
 		swfRender = false;
 		_parent = null;
-		for (symbol in symbolDictionary.iterator())
-		{
-			symbol.destroy();
+		if (symbolDictionary != null) {
+			for (symbol in symbolDictionary.iterator()) {
+				symbol.destroy();
+			}
+			symbolDictionary = null;
 		}
-		symbolDictionary = null;
+		if (library != null) {
+			library.destroy();
+			library = null;
+		}
 	}
 }
 /**

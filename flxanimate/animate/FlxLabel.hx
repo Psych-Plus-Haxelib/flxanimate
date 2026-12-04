@@ -6,7 +6,7 @@ class FlxLabel
 {
 	public var frame(default, null):Int;
 
-	public var name(default, null):String;
+	public var name:String;
 
 	public var callbacks(default, null):Array<Void->Void>;
 
@@ -18,9 +18,13 @@ class FlxLabel
 	}
 	public function fireCallbacks()
 	{
-		for (callback in callbacks)
+		if (callbacks == null) return;
+
+		var i = callbacks.length - 1;
+		while (i >= 0)
 		{
-			callback();
+			callbacks[i]();
+			i--;
 		}
 	}
 	@:allow(flxanimate.animate.FlxSymbol)
@@ -30,6 +34,13 @@ class FlxLabel
 	}
 	public function toString():String
 	{
-		return '(frame: $frame || callbacks: $callbacks)';
+		var cbCount = (callbacks != null) ? callbacks.length : 0;
+		return 'FlxLabel(name: "$name", frame: $frame, callbacks: $cbCount)';
+	}
+	public function destroy():Void
+	{
+		callbacks = null;
+		name = null;
+		frame = 0;
 	}
 }

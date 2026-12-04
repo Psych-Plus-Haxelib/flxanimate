@@ -22,8 +22,19 @@ class PropertyList
 	 */
 	static public function parse(text:String):Dynamic
 	{
-		var fast = new Access(Xml.parse(text).firstElement());
-		return fast.hasNode.dict ? parseDict(fast.node.dict) : {};
+		if (text == null || text == "") return {};
+		try
+		{
+			var xml = Xml.parse(text).firstElement();
+			if (xml == null) return {};
+			var fast = new Access(xml);
+			return fast.hasNode.dict ? parseDict(fast.node.dict) : {};
+		}
+		catch (e:Dynamic)
+		{
+			trace("PropertyList parse error: " + e);
+			return {};
+		}
 	}
 
 	static function parseDate(text:String):Date
@@ -78,11 +89,18 @@ class PropertyList
 
 			case 'string':
 				var thing:Dynamic = node.innerData;
+				if (thing == null || thing.length == 0) return "";
 				if (thing.charAt(0) == "{")
 				{
 					thing = StringTools.replace(thing, "{", "");
 					thing = StringTools.replace(thing, "}", "");
-					thing = thing.split(",");
+					var parts = thing.split(",");
+					var floats:Array<Float> = [];
+					for (part in parts)
+					{
+						floats.push(Std.parseFloat(StringTools.trim(part)));
+					}
+					thing = floats;
 				}
 				value = thing;
 			case 'data':

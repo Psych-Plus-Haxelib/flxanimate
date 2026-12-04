@@ -58,6 +58,7 @@ class FlxElement extends FlxObject implements IFlxDestroyable
 	public function new(?bitmap:String = null, ?symbol:SymbolParameters = null, ?matrix:FlxMatrix = null)
 	{
 		super();
+		_refMat = new FlxMatrix();
 		this.bitmap = bitmap;
 		this.symbol = symbol;
 		if (symbol != null)
@@ -67,7 +68,8 @@ class FlxElement extends FlxObject implements IFlxDestroyable
 
 	override public function toString()
 	{
-		return '{matrix: $matrix, bitmap: $bitmap}';
+		var symName = (symbol != null) ? symbol.name : "null";
+		return '{matrix: $matrix, bitmap: $bitmap, symbol: $symName}';
 	}
 	override public function destroy()
 	{
@@ -79,6 +81,9 @@ class FlxElement extends FlxObject implements IFlxDestroyable
 		}
 		bitmap = null;
 		matrix = null;
+		_matrix = null;
+		_color = null;
+		_refMat = null;
 	}
 
 	public function updateRender(elapsed:Float, curFrame:Int, dictionary:Map<String, FlxSymbol>, ?swfRender:Bool = false)
@@ -206,10 +211,12 @@ class FlxElement extends FlxObject implements IFlxDestroyable
 			params.filters = AnimationData.fromFilterJsonEx(element.SI.F);
 		}
 
-		var m = [];
-		if (symbol && element.SI.MX != null || element.ASI.MX != null)
+		var m:Array<Float> = [1, 0, 0, 1, 0, 0];
+		var mx = (symbol) ? element.SI.MX : element.ASI.MX;
+		var m3d = (symbol) ? element.SI.M3D : element.ASI.M3D;
+
+		if (mx != null)
 		{
-			var mx = (symbol) ? element.SI.MX : element.ASI.MX;
 			m[0] = mx[0];
 			m[1] = mx[1];
 			m[4] = mx[2];
@@ -217,14 +224,23 @@ class FlxElement extends FlxObject implements IFlxDestroyable
 			m[12] = mx[4];
 			m[13] = mx[5];
 		}
-		else if (symbol && element.SI.M3D != null || element.ASI.M3D != null)
+		else if (m3d != null)
 		{
-			var m3d = (symbol) ? element.SI.M3D : element.ASI.M3D;
-			//var array = Reflect.fields(m3d);
-			m = m3d;
+			if (Std.isOfType(m3d, Array))
+			{
+				m = [m3d[0], m3d[1], m3d[4], m3d[5], m3d[12], m3d[13]];
+			}
+			else
+			{
+				m = [for (field in matrixNames) Reflect.field(m3d, field)];
+			}
 		}
 
-		return new FlxElement((symbol) ? element.SI.bitmap.N : element.ASI.N, params, new FlxMatrix(m[0], m[1], m[4], m[5], m[12], m[13]));
+		var pos = symbol ? element.SI.bitmap.POS : element.ASI.POS;
+		if (pos == null) pos = {x: 0, y: 0};
+
+		return new FlxElement((symbol) ? element.SI.bitmap.N : element.ASI.N, params, 
+			new FlxMatrix(m[0], m[1], m[4], m[5], m[12] + pos.x, m[13] + pos.y));
 	}
 
 	function set_bitmap(value:String)
@@ -236,68 +252,33 @@ class FlxElement extends FlxObject implements IFlxDestroyable
 	}
 	function set_matrix(value:FlxMatrix)
 	{
-		(value == null) ? matrix.identity() : matrix = value;
-
+		if (value == null)
+		{
+			if (matrix != null) matrix.identity();
+		}
+		else
+		{
+			matrix = value;
+		}
 		return value;
 	}
-
-	/*
-	private function __setTransform(a:Float, b:Float, c:Float, d:Float, tx:Float, ty:Float):Void
-	{
-		var transform = matrix;
-		if (transform.a == a && transform.b == b && transform.c == c && transform.d == d && transform.tx == tx && transform.ty == ty)
-		{
-			return;
-		}
-
-		var scaleX = 0.0;
-		var scaleY = 0.0;
-
-		if (b == 0)
-		{
-			scaleX = a;
-		}
-		else
-		{
-			scaleX = Math.sqrt(a * a + b * b);
-		}
-
-		if (c == 0)
-		{
-			scaleY = d;
-		}
-		else
-		{
-			scaleY = Math.sqrt(c * c + d * d);
-		}
-
-		@:bypassAccessor
-		this.scaleX = scaleX;
-		@:bypassAccessor
-		this.scaleY = scaleY;
-
-		var rotation = (180 / Math.PI) * Math.atan2(d, c) - 90;
-
-		this.rotation = rotation;
-	}
-	*/
 
 	function set_scaleX(value:Float)
 	{
 		if (scaleX == value) return value;
 
 		matrix.a = value;
-		_refMat.a = value;
+		if (_refMat != null) _refMat.a = value;
 
 		return scaleX = value;
 	}
 	function set_scaleY(value:Float)
 	{
-		if (scaleX == value) return value;
+		if (scaleY == value) return value;
 
-		matrix.a = value;
-		_refMat.a = value;
+		matrix.d = value;
+		if (_refMat != null) _refMat.d = value;
 
-		return scaleX = value;
+		return scaleY = value;
 	}
 }

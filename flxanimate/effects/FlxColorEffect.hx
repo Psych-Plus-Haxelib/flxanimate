@@ -1,6 +1,7 @@
 package flxanimate.effects;
 
 import openfl.geom.ColorTransform;
+import flixel.util.FlxDestroyUtil.IFlxDestroyable;
 
 /**
  * `FlxColorEffect` is the base class for all color transformation effects.
@@ -10,7 +11,7 @@ import openfl.geom.ColorTransform;
  * Instancing this class will create a hollow effect that doesn't create any
  * visual difference.
  */
-class FlxColorEffect
+class FlxColorEffect implements IFlxDestroyable
 {
 	@:allow(flxanimate.animate.SymbolParameters)
 	/**
@@ -46,10 +47,34 @@ class FlxColorEffect
 	@:noCompletion function __create()
 	{
 		if (renderDirty) {
-			process();
 			renderDirty = false;
+			process();
 		}
 
 		return c_Transform;
+	}
+
+	/**
+	 * Creates a duplicate of this color effect.
+	 * Subclasses should override this to copy their specific properties.
+	 */
+	public function clone():FlxColorEffect
+	{
+		var effect = new FlxColorEffect();
+		effect.c_Transform = new ColorTransform(
+			c_Transform.redMultiplier, c_Transform.greenMultiplier, 
+			c_Transform.blueMultiplier, c_Transform.alphaMultiplier,
+			c_Transform.redOffset, c_Transform.greenOffset, 
+			c_Transform.blueOffset, c_Transform.alphaOffset
+		);
+		return effect;
+	}
+
+	/**
+	 * Cleans up the color transform to prevent memory leaks.
+	 */
+	public function destroy():Void
+	{
+		c_Transform = null;
 	}
 }

@@ -1,5 +1,6 @@
 package flxanimate.filters;
 
+import flixel.FlxG;
 import openfl.filters.GlowFilter;
 import openfl.filters.BitmapFilterType;
 import openfl.filters.BitmapFilter;
@@ -180,7 +181,7 @@ class BevelFilter extends BitmapFilter
 	#if openfljs
 	@:noCompletion private static function __init__()
 	{
-		untyped Object.defineProperties(DropShadowFilter.prototype, {
+		untyped Object.defineProperties(BevelFilter.prototype, {
 			"angle": {
 				get: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function () { return this.get_angle (); }"),
 				set: untyped #if haxe4 js.Syntax.code #else __js__ #end ("function (v) { return this.set_angle (v); }")
@@ -346,8 +347,12 @@ class BevelFilter extends BitmapFilter
 			case BitmapFilterType.INNER: __innerCombineShader;
 			case BitmapFilterType.OUTER: __combineShader;
 			case BitmapFilterType.FULL: __fullCombineShader;
-			default: null;
+			default: 
+				FlxG.log.warn("BevelFilter: Invalid type '$__type', defaulting to INNER.");
+				__innerCombineShader;
 		}
+
+		if (shader != null)
 
 		if (shader != null)
 		{
@@ -375,12 +380,16 @@ class BevelFilter extends BitmapFilter
 	}
 	@:noCompletion private function __updateSize():Void
 	{
+		var isInner = (__type == BitmapFilterType.INNER);
+		
 		__offsetX = Std.int(__distance * Math.cos(__angle * Math.PI / 180));
 		__offsetY = Std.int(__distance * Math.sin(__angle * Math.PI / 180));
-		__topExtension = (type != BitmapFilterType.INNER) ? Math.ceil(Math.abs(__offsetY) + __blurY) : 0;
-		__bottomExtension =  __topExtension;
-		__leftExtension = (type != BitmapFilterType.INNER) ? Math.ceil(Math.abs(__offsetX) + __blurX) : 0;
+		
+		__topExtension = (!isInner) ? Math.ceil(Math.abs(__offsetY) + __blurY) : 0;
+		__bottomExtension = __topExtension;
+		__leftExtension = (!isInner) ? Math.ceil(Math.abs(__offsetX) + __blurX) : 0;
 		__rightExtension = __leftExtension;
+		
 		__calculateNumShaderPasses();
 	}
 
@@ -495,8 +504,13 @@ class BevelFilter extends BitmapFilter
 
 	@:noCompletion private function set_quality(value:Int):Int
 	{
-		if (value != __quality) __renderDirty = true;
-		return __quality = value;
+		if (value != __quality)
+		{
+			__quality = value;
+			__renderDirty = true;
+			__calculateNumShaderPasses();
+		}
+		return value;
 	}
 
 	@:noCompletion private function get_shadowAlpha():Float
