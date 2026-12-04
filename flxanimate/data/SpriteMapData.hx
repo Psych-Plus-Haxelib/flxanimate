@@ -30,12 +30,13 @@ typedef AnimateSpriteData =
 @:forward
 abstract Meta({var app:String; var version:String; var image:String; var format:String; var size:Size;})
 {
-	public var resolution(get, never):String;
+    public var resolution(get, never):Float;
 
-	inline function get_resolution()
-	{
-		return MacroAnimationData.getFieldBool(this, ["resolution", "scale"]);
-	}
+    inline function get_resolution():Float
+    {
+        var res = MacroAnimationData.getFieldBool(this, ["resolution", "scale"]);
+        return (res != null) ? Std.parseFloat(Std.string(res)) : 1.0;
+    }
 }
 
 // Unrelated to Spritemap, but different spritesheet formats that Adobe Animate supports o
