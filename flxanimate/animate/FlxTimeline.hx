@@ -113,10 +113,10 @@ class FlxTimeline implements IFlxDestroyable
 	}
 	/**
 	 * Inserts a new layer from a position,
-	 * @param name The layer you want to add. it can be either a `String` or a `FlxLayer`.
 	 * @param position if it's ignored, it'll be set to `0`.
+	 * @param name The layer you want to add. it can be either a `String` or a `FlxLayer`.
 	 */
-	public function add(name:EitherType<String, FlxLayer>, ?position:Int = 0)
+	public function add(?position:Int = 0, name:EitherType<String, FlxLayer>)
 	{
 		var layer:FlxLayer = null;
 		if (name is String || name == null)
